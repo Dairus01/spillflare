@@ -3,6 +3,7 @@ import {
   isIndexableSpill,
   spillSeoDescription,
   spillSeoTitle,
+  uniqueSpillTitle,
 } from "@/lib/seo";
 
 describe("spill SEO helpers", () => {
@@ -18,11 +19,19 @@ describe("spill SEO helpers", () => {
 
   it("builds distinct metadata from incident fields", () => {
     expect(spillSeoTitle(richRecord)).toBe(
-      "Oil Spill at Kolo Creek – Example Energy, 2026",
+      "Oil Spill at Kolo Creek – Example Energy, 2 Apr 2026",
     );
     expect(spillSeoDescription(richRecord)).toContain(
       "Kolo Creek, Bayelsa State",
     );
+  });
+
+  it("separates records that would share a title", () => {
+    const twin = { ...richRecord, id: "43" };
+    const other = { ...richRecord, id: "44", company: "Another" };
+    const rows = [richRecord, twin, other];
+    expect(new Set(rows.map((row) => uniqueSpillTitle(row, rows))).size).toBe(3);
+    expect(uniqueSpillTitle(other, rows)).toBe(spillSeoTitle(other));
   });
 
   it("indexes records with at least one meaningful identity field", () => {
