@@ -14,6 +14,7 @@ import { getLgaGroups } from "@/lib/data";
 import { ogImagePath, pageMetadata } from "@/lib/metadata";
 import { operatorPath } from "@/lib/operators";
 import { buildSpillProfile } from "@/lib/spill-profile";
+import { yearAwaitingRecords } from "@/lib/current-year";
 import { datasetLicense, siteUrl } from "@/lib/site";
 import { spillMatchesState } from "@/lib/spill-state";
 import { parseW3cDate, trustedIncidentLastModified, trustedIncidentYear } from "@/lib/sitemap-date";
@@ -103,6 +104,7 @@ export default async function StatePage({
   const lgas = [...(await getLgaGroups()).values()].filter((group) => group.state === stateName && (group.spills.length || group.flares.length)).sort((a, b) => b.spills.length - a.spills.length || a.name.localeCompare(b.name));
 
   const years = [...new Set(stateSpills.map((row) => trustedIncidentYear(row, retrievedAt)).filter((year): year is string => Boolean(year)))].sort().reverse();
+  const newYear = yearAwaitingRecords(years, metadata.retrievedAt);
   const latestYear = years[0] ?? String(new Date().getFullYear());
   const requestedYear = firstValue(query.year) ?? latestYear;
   const year = requestedYear === "all" || years.includes(requestedYear) ? requestedYear : latestYear;
@@ -211,7 +213,7 @@ export default async function StatePage({
         <form className="state-filter-panel">
           <div className="state-filter-heading"><Filter size={18} /><div><strong>Filter {stateName} records</strong><span>Choose what the map, list and monthly chart should show.</span></div></div>
           <div className="state-filter-grid">
-            <label>Year<select name="year" defaultValue={year}><option value="all">All years</option>{years.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
+            <label>Year<select name="year" defaultValue={year}><option value="all">All years</option>{newYear && <option disabled value={newYear}>{newYear} (no records yet)</option>}{years.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
             <label>Spill company<select name="company" defaultValue={company}><option value="">All companies</option>{companies.map((item) => <option key={item} value={item}>{item}</option>)}</select></label>
             <label>Data shown<select name="layer" defaultValue={layer}><option value="both">Oil spills + gas flares</option><option value="spills">Oil spills only</option><option value="flares">Gas flares only</option></select></label>
             {layer !== "spills" && <label>Flare month<select name="flareMonth" defaultValue={flareMonth} disabled={!availableFlareMonths.length}>{!availableFlareMonths.length && <option value="">No supplied month</option>}{[...availableFlareMonths].reverse().map((item) => <option key={item} value={item}>{formatDate(item, { month: "long", year: "numeric" })}</option>)}</select></label>}

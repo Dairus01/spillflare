@@ -103,7 +103,7 @@ export default async function ExplorePage() {
           <Metric
             label="States with detected flaring"
             value={formatNumber(flarePoints.length)}
-            detail={`${flareMonthLabel} tracker rows`}
+            detail={`${flareMonthLabel}, the latest month published`}
           />
           <Metric
             label="Gas flare total"

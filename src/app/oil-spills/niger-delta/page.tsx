@@ -18,6 +18,7 @@ import { formatDate, formatNumber, slugify, spillPath } from "@/lib/format";
 import { parseW3cDate } from "@/lib/sitemap-date";
 import { Breadcrumbs } from "@/components/breadcrumbs";
 import { ogImagePath, pageMetadata } from "@/lib/metadata";
+import { yearAwaitingRecords } from "@/lib/current-year";
 import { siteUrl } from "@/lib/site";
 import type { MapPoint } from "@/types/domain";
 
@@ -58,6 +59,7 @@ export default async function NigerDeltaPage({
   const selectedYearIndex = analysis.yearly.findIndex((item) => item.year === selectedYear);
   const previousYear = selectedYearIndex > 0 ? analysis.yearly[selectedYearIndex - 1] : null;
   const selectedChange = previousYear ? analysis.selected.consideredRecords - previousYear.count : null;
+  const newYear = yearAwaitingRecords(analysis.years, sourceMetadata.retrievedAt);
   const snapshotDate = formatDate(sourceMetadata.retrievedAt.slice(0, 10));
   const mapPoints: MapPoint[] = analysis.selected.mapRecords.slice(0, NIGER_DELTA_MAP_LIMIT).flatMap(({ row }) => {
     const coordinates = regionalCoordinates(row);
@@ -71,7 +73,7 @@ export default async function NigerDeltaPage({
     { question: "Does one record represent one unique spill event?", answer: "Not necessarily. One row is a source incident record, and repeated incident numbers or similar records can occur. SpillFlare reports source-record counts rather than independently deduplicated physical events." },
     { question: "Why can a record appear in more than one state total?", answer: "A small number of source rows explicitly name more than one state. Those rows count once in the regional total but can contribute to each resolved state row, so state totals are not expected to sum to the regional total." },
     { question: "What do the reported causes mean?", answer: "Cause values are classifications supplied by the underlying public source. SpillFlare summarizes them and does not independently verify technical cause, fault or legal responsibility." },
-    { question: "Is the latest year complete?", answer: `${currentYear} is an incomplete current source snapshot. Its value reflects records supplied so far, not a completed calendar-year total.` },
+    { question: "Is the latest year complete?", answer: newYear ? `The source has not supplied a Niger Delta record dated ${newYear} yet. Earlier years can still change when the source is revised.` : `${currentYear} is an incomplete current source snapshot. Its value reflects records supplied so far, not a completed calendar-year total.` },
     { question: "Where can I inspect the underlying records?", answer: "Recent records on this page link to stable SpillFlare incident pages. The full national explorer and source methodology are also linked below." },
   ];
   const structuredData = {

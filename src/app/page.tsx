@@ -20,6 +20,7 @@ import {
   stateCodes,
 } from "@/lib/format";
 import { pageMetadata } from "@/lib/metadata";
+import { yearAwaitingRecords } from "@/lib/current-year";
 import { slimBoundaries } from "@/lib/geo-slim";
 import { operatorGroups } from "@/lib/operators";
 import { SectionHeading, SourceRail } from "@/components/ui";
@@ -50,6 +51,7 @@ export default async function Home() {
     if (year) spillYears.set(year, (spillYears.get(year) ?? 0) + 1);
   }
   const latestSpillYear = [...spillYears.keys()].sort().at(-1) ?? "";
+  const newYear = yearAwaitingRecords([...spillYears.keys()], metadata.retrievedAt);
   const topOperators = [...operatorGroups(allSpills).values()].slice(0, 6);
   const mappedSpills: MapPoint[] = latestSpills.flatMap((row) => {
     const c = spillCoordinates(row);
@@ -195,11 +197,11 @@ export default async function Home() {
               </div>
               <div>
                 <strong>{formatNumber(spillYears.get(latestSpillYear))}</strong>
-                <span>records dated {latestSpillYear}</span>
+                <span>records dated {latestSpillYear}{newYear ? `; none for ${newYear} yet` : " so far"}</span>
               </div>
               <div>
                 <strong>{formatNumber(flarePoints.length)}</strong>
-                <span>states with flare detections in {flareMonthLabel}</span>
+                <span>states with flaring in {flareMonthLabel}, the latest month published</span>
               </div>
             </div>
           </div>
@@ -260,7 +262,7 @@ export default async function Home() {
                 estimates independently.
               </p>
               <div className="card-meta">
-                <span>Through {flareMonthLabel}</span>
+                <span>Latest month published: {flareMonthLabel}</span>
                 <ArrowRight size={16} />
               </div>
             </Link>
@@ -287,7 +289,7 @@ export default async function Home() {
           <div className="card-grid">
             <div className="card"><h3>By company</h3><ul className="link-list">{topOperators.map((group) => <li key={group.slug}><Link href={`/companies/${group.slug}`}>{group.name} oil spill records</Link></li>)}<li><Link href="/companies">All companies</Link></li></ul></div>
             <div className="card"><h3>By place</h3><ul className="link-list"><li><Link href="/oil-spills/niger-delta">Niger Delta oil spills</Link></li>{["Rivers", "Bayelsa", "Delta", "Akwa Ibom", "Imo"].map((state) => <li key={state}><Link href={`/places/states/${slugify(state)}`}>Oil spills in {state} State</Link></li>)}<li><Link href="/places">All states</Link></li></ul></div>
-            <div className="card"><h3>By year and cause</h3><ul className="link-list">{[...spillYears.keys()].sort().reverse().slice(0, 4).map((year) => <li key={year}><Link href={`/oil-spills/archive/year/${year}`}>Oil spills in Nigeria in {year}</Link></li>)}<li><Link href="/oil-spills/causes">Causes of oil spills</Link></li><li><Link href="/oil-spills/analytics">Oil spill statistics</Link></li><li><Link href="/oil-spills/archive">All years</Link></li></ul></div>
+            <div className="card"><h3>By year and cause</h3><ul className="link-list">{newYear && <li><Link href={`/oil-spills/archive/year/${newYear}`}>Oil spills in Nigeria in {newYear}</Link> (none yet)</li>}{[...spillYears.keys()].sort().reverse().slice(0, 4).map((year) => <li key={year}><Link href={`/oil-spills/archive/year/${year}`}>Oil spills in Nigeria in {year}</Link></li>)}<li><Link href="/oil-spills/causes">Causes of oil spills</Link></li><li><Link href="/oil-spills/analytics">Oil spill statistics</Link></li><li><Link href="/oil-spills/archive">All years</Link></li></ul></div>
           </div>
         </div>
       </section>

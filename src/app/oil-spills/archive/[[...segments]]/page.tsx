@@ -12,10 +12,12 @@ import {
 } from "@/lib/crawl-archive";
 import { formatDate, formatNumber, slugify, spillPath } from "@/lib/format";
 import { Breadcrumbs } from "@/components/breadcrumbs";
+import { DataNote } from "@/components/ui";
 import { JsonLd } from "@/components/json-ld";
 import { BarList, RecordCountNote, SpillMetrics } from "@/components/spill-profile";
 import { ogImagePath, pageMetadata } from "@/lib/metadata";
 import { operatorPath } from "@/lib/operators";
+import { yearAwaitingRecords } from "@/lib/current-year";
 import { siteUrl } from "@/lib/site";
 import { buildSpillProfile, leadingCause } from "@/lib/spill-profile";
 import { parseW3cDate } from "@/lib/sitemap-date";
@@ -49,7 +51,12 @@ export async function generateMetadata({
   if (!selection) notFound();
   if (!selection.year) return pageMetadata({ title: "Nigeria Oil Spill Archive by Year", description: "Browse every public NOSDRA oil spill record for Nigeria by incident year, with totals and links to each source record.", path: "/oil-spills/archive", image: ogImagePath("page", "archive") });
   const [spills, metadata] = await Promise.all([getSpills(), getMetadata()]);
-  const rows = archiveGroups(spills, parseW3cDate(metadata.retrievedAt)).find(([year]) => year === selection.year)?.[1];
+  const groups = archiveGroups(spills, parseW3cDate(metadata.retrievedAt));
+  if (selection.page === 1 && selection.year === yearAwaitingRecords(groups.map(([year]) => year), metadata.retrievedAt)) {
+    // Kept out of search results until the source supplies a record.
+    return pageMetadata({ title: `Oil Spills in Nigeria in ${selection.year}`, description: `The public NOSDRA source has not supplied an oil spill record dated ${selection.year} yet. This page fills in when it does.`, path: archiveYearPath(selection.year), image: ogImagePath("page", "archive"), noindex: true });
+  }
+  const rows = groups.find(([year]) => year === selection.year)?.[1];
   if (!rows || selection.page < 1 || selection.page > archivePageCount(rows)) notFound();
   const undated = selection.year === undatedArchiveKey;
   const suffix = selection.page > 1 ? `, page ${selection.page}` : "";
@@ -73,10 +80,20 @@ export default async function OilSpillArchivePage({
   const [spills, metadata] = await Promise.all([getSpills(), getMetadata()]);
   const groups = archiveGroups(spills, parseW3cDate(metadata.retrievedAt));
 
+  const newYear = yearAwaitingRecords(groups.map(([year]) => year), metadata.retrievedAt);
+
   if (!selection.year) {
     return <>
       <section className="page-hero"><div className="container"><span className="eyebrow">NOSDRA oil spill records</span><h1>Nigeria oil spill record archive</h1><p>Browse indexable source records by trustworthy incident year. Records without a trustworthy year remain available in a separate archive group.</p></div></section>
-      <div className="container page-pad"><Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: "Archive", href: "/oil-spills/archive" }]} /><div className="card-grid">{groups.map(([year, rows]) => <Link className="card interactive" href={archiveYearPath(year)} key={year}><h2>{year === undatedArchiveKey ? "Year not reliably supplied" : `Oil spills in ${year}`}</h2><p>{formatNumber(rows.length)} indexable incident records</p><div className="card-meta"><span>{archivePageCount(rows)} archive {archivePageCount(rows) === 1 ? "page" : "pages"}</span><ArrowRight size={16} /></div></Link>)}</div></div>
+      <div className="container page-pad"><Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: "Archive", href: "/oil-spills/archive" }]} /><div className="card-grid">{newYear && <Link className="card interactive" href={archiveYearPath(newYear)}><h2>Oil spills in {newYear}</h2><p>No records supplied yet</p><div className="card-meta"><span>Waiting for the source</span><ArrowRight size={16} /></div></Link>}{groups.map(([year, rows]) => <Link className="card interactive" href={archiveYearPath(year)} key={year}><h2>{year === undatedArchiveKey ? "Year not reliably supplied" : `Oil spills in ${year}`}</h2><p>{formatNumber(rows.length)} indexable incident records</p><div className="card-meta"><span>{archivePageCount(rows)} archive {archivePageCount(rows) === 1 ? "page" : "pages"}</span><ArrowRight size={16} /></div></Link>)}</div></div>
+    </>;
+  }
+
+  if (newYear && selection.year === newYear && selection.page === 1) {
+    const previous = groups.find(([year]) => year !== undatedArchiveKey);
+    return <>
+      <section className="page-hero"><div className="container"><Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: "Archive", href: "/oil-spills/archive" }, { label: newYear, href: archiveYearPath(newYear) }]} /><span className="eyebrow">Nigeria oil spill archive</span><h1>Oil spills in Nigeria in {newYear}</h1><p>The public source has not supplied a record dated {newYear} yet. Records appear here automatically when it does.</p></div></section>
+      <div className="container page-pad stack"><DataNote><strong>No record yet does not mean no spills.</strong> Incidents can take days or weeks to reach the source. SpillFlare last checked on {formatDate(metadata.retrievedAt.slice(0, 10))}.</DataNote>{previous && <div className="button-row"><Link className="button" href={archiveYearPath(previous[0])}>See {formatNumber(previous[1].length)} records from {previous[0]}</Link><Link className="button ghost" href="/oil-spills/archive">All years</Link></div>}</div>
     </>;
   }
 

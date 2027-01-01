@@ -7,5 +7,5 @@ const columns = [
 ] as const;
 
 export function SiteFooter() {
-  return <footer className="site-footer"><div className="footer-grid"><div><strong>SpillFlare</strong><p>Clear, source-backed public access to Nigeria&apos;s oil spill and gas flare records.</p></div>{columns.map(([heading, links]) => <nav key={heading} aria-label={heading}><span className="eyebrow">{heading}</span>{links.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</nav>)}</div><div className="footer-base"><span>Open access · Nigeria only</span><span>Data belongs to the cited public sources.</span><span>Copyright © 2026 Dairus Okoh</span></div></footer>;
+  return <footer className="site-footer"><div className="footer-grid"><div><strong>SpillFlare</strong><p>Clear, source-backed public access to Nigeria&apos;s oil spill and gas flare records.</p></div>{columns.map(([heading, links]) => <nav key={heading} aria-label={heading}><span className="eyebrow">{heading}</span>{links.map(([label, href]) => <Link key={href} href={href}>{label}</Link>)}</nav>)}</div><div className="footer-base"><span>Open access · Nigeria only</span><span>Data belongs to the cited public sources.</span><span>Copyright © 2026–{new Date().getUTCFullYear()} Dairus Okoh</span></div></footer>;
 }

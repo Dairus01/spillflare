@@ -27,7 +27,7 @@ export default async function PlacesPage() {
     <section className="page-hero"><div className="container"><Breadcrumbs items={[{ label: "Places", href: "/places" }]} /><span className="eyebrow">State and LGA profiles</span><h1>Oil spills and gas flaring by state</h1><p>Open a Nigerian state to see its spill records and state-level flaring side by side. The two datasets and their dates stay separate.</p></div></section>
     <SourceRail label="NOSDRA + Nigeria Gas Flare Tracker" observation={metadata.sources.spillsPrimary.latestObservation} retrieved={metadata.retrievedAt} />
     <div className="container page-pad stack">
-      <DataNote>States are ordered by number of spill records. That order reflects reporting, not pollution or harm.</DataNote>
+      <DataNote>States are ordered by number of spill records. That order reflects reporting, not pollution or harm. {month} is the latest month the Gas Flare Tracker has published.</DataNote>
       <div className="card-grid">{names.map((name) => {
         const flare = flareByState.get(name.toLowerCase());
         const count = counts.get(name) ?? 0;
