@@ -3,7 +3,9 @@ import path from "node:path";
 
 export default defineConfig({
   test: {
-    environment: "jsdom",
+    // Simulating a browser costs several seconds per file; DOM tests opt in with
+    // a "@vitest-environment jsdom" comment.
+    environment: "node",
     setupFiles: ["./vitest.setup.ts"],
     pool: "threads",
     maxWorkers: 1,

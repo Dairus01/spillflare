@@ -2,7 +2,8 @@ import { describe, expect, it } from "vitest";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { buildSpillAnalytics, causeGroup, spillYears } from "@/lib/spill-analytics";
-import { parseW3cDate } from "@/lib/sitemap-date";
+import { isIndexableSpill } from "@/lib/seo";
+import { parseW3cDate, trustedIncidentYear } from "@/lib/sitemap-date";
 import type { SpillRow } from "@/types/domain";
 
 describe("oil spill analytics", () => {
@@ -41,15 +42,19 @@ describe("oil spill analytics", () => {
     expect(buildSpillAnalytics(rows, "2023", retrievedAt).totalSpills).toBe(1);
   });
 
-  it("preserves the audited snapshot counts as trusted incident-date source records", () => {
+  it("counts exactly the trusted incident-date records present in the snapshot", () => {
     const rows = JSON.parse(readFileSync(join(process.cwd(), "data/snapshots/spillsPrimary.json"), "utf8")) as SpillRow[];
     const metadata = JSON.parse(readFileSync(join(process.cwd(), "data/snapshots/metadata.json"), "utf8")) as { retrievedAt: string };
     const retrievedAt = parseW3cDate(metadata.retrievedAt);
 
     // These are source-record counts under the trusted incident-date methodology,
     // not claims about independently verified unique physical spill events.
-    expect(buildSpillAnalytics(rows, "2023", retrievedAt).totalSpills).toBe(1550);
-    expect(buildSpillAnalytics(rows, "2024", retrievedAt).totalSpills).toBe(1258);
+    // The source revises past years, so compare with the rows, not a frozen total.
+    for (const year of ["2023", "2024"]) {
+      const expected = rows.filter((row) => isIndexableSpill(row) && trustedIncidentYear(row, retrievedAt) === year).length;
+      expect(expected).toBeGreaterThan(1_000);
+      expect(buildSpillAnalytics(rows, year, retrievedAt).totalSpills).toBe(expected);
+    }
   });
 
   it("reports completeness and report-year mismatches separately", () => {
