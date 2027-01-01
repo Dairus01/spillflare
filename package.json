@@ -20,6 +20,7 @@
     "audit:sitemaps": "node scripts/seo-crawl-audit.mjs --section=sitemaps",
     "audit:canonical": "node scripts/seo-crawl-audit.mjs --section=canonical",
     "audit:robots": "node scripts/seo-crawl-audit.mjs --section=robots",
+    "seo:site-audit": "node scripts/site-audit.mjs",
     "seo:crawl-audit": "node scripts/seo-crawl-audit.mjs",
     "crawl:googlebot": "node scripts/googlebot-crawl-report.mjs"
   },

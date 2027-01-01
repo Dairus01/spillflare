@@ -21,11 +21,17 @@ SpillFlare is a data access and explanation tool. It does not independently veri
 - [Explore](https://spillflare.com.ng/explore): map-based exploration of spill and flare locations.
 - [Oil-spill records](https://spillflare.com.ng/oil-spills): search and browse NOSDRA records.
 - [Oil-spill analytics](https://spillflare.com.ng/oil-spills/analytics): aggregate views of reported incidents and supplied quantities.
+- [Oil-spill causes](https://spillflare.com.ng/oil-spills/causes): reported cause classifications and trends.
+- [Niger Delta oil spills](https://spillflare.com.ng/oil-spills/niger-delta): regional records across nine states.
+- [Oil-spill archive](https://spillflare.com.ng/oil-spills/archive): every record by incident year, with a summary page for each year.
+- [Companies](https://spillflare.com.ng/companies): spill records by the company named in the source.
+- [Gas-flare clusters](https://spillflare.com.ng/gas-flares/clusters): tracker-defined clusters by state.
+- [Oil blocks](https://spillflare.com.ng/oil-blocks): OML and OPL block pages.
 - [Gas-flare estimates](https://spillflare.com.ng/gas-flares): monthly tracker estimates by geographic level.
 - [Historical company flaring](https://spillflare.com.ng/gas-flares/companies): company-level historical flare data.
-- [Places](https://spillflare.com.ng/places): Nigerian state and place views.
+- [Places](https://spillflare.com.ng/places): Nigerian state and local government area profiles.
 - [Data and methods](https://spillflare.com.ng/data-and-methods): source endpoints, coverage, retrieval dates and methodology.
-- [Search](https://spillflare.com.ng/search): search places, companies, blocks, clusters and incident records.
+- [Data license](https://spillflare.com.ng/data-license): reuse and attribution terms.
 - [About SpillFlare](https://spillflare.com.ng/about): product principles and limitations.
 - [Help](https://spillflare.com.ng/help): usage and interpretation guidance.
 
