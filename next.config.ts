@@ -1,6 +1,7 @@
 import type { NextConfig } from "next";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   outputFileTracingIncludes: { "/*": ["./data/snapshots/**/*"] },
   async headers() {
     const publicSnapshotCache = [
@@ -20,6 +21,13 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      // One public host. Nginx can do this earlier; this covers it if it does not.
+      {
+        source: "/:path*",
+        has: [{ type: "host", value: "www.spillflare.com.ng" }],
+        destination: "https://spillflare.com.ng/:path*",
+        permanent: true,
+      },
       {
         source: "/gas-flaring",
         destination: "/gas-flares",
