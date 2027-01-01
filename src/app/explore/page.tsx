@@ -8,19 +8,24 @@ import {
   getGeo,
   getLatestSpills,
   getMetadata,
+  latestFlareMonth,
   spillCoordinates,
 } from "@/lib/data";
-import { formatNumber, formatVolume, numberOrNull } from "@/lib/format";
+import { formatDate, formatNumber, formatVolume, numberOrNull, slugify, spillPath } from "@/lib/format";
+import { slimBoundaries } from "@/lib/geo-slim";
+import { pageMetadata } from "@/lib/metadata";
 import { buildSourceSummary } from "@/lib/source-summary";
 import type { MapPoint } from "@/types/domain";
-export const metadata: Metadata = { title: "Explore map", alternates: { canonical: "/explore" } };
+export const metadata: Metadata = pageMetadata({ title: "Nigeria Oil Spill and Gas Flare Map", description: "See recent oil spills and state gas flare estimates on one interactive map of Nigeria, then open each record for its source, date and evidence.", path: "/explore" });
 export default async function ExplorePage() {
-  const [spills, flares, states, metadata] = await Promise.all([
+  const [spills, flares, states, metadata, flareMonth] = await Promise.all([
     getLatestSpills(180),
     flarePeriod("state"),
     getGeo("states"),
     getMetadata(),
+    latestFlareMonth("state"),
   ]);
+  const flareMonthLabel = formatDate(flareMonth, { month: "long", year: "numeric" });
   const sourceSummary = buildSourceSummary(spills, metadata);
   const spillPoints: MapPoint[] = spills.flatMap((row) => {
     const coordinates = spillCoordinates(row);
@@ -32,7 +37,7 @@ export default async function ExplorePage() {
             title: `Spill ${row.incidentnumber ?? row.id}`,
             subtitle: row.sitelocationname,
             kind: "spill" as const,
-            href: `/oil-spills/${row.incidentnumber ?? row.id}`,
+            href: spillPath(row.id),
           },
         ]
       : [];
@@ -47,9 +52,9 @@ export default async function ExplorePage() {
             lat,
             lng,
             title: `${row.name} State`,
-            subtitle: `${formatVolume(row.mscf)} · May 2026`,
+            subtitle: `${formatVolume(row.mscf)} · ${flareMonthLabel}`,
             kind: "flare" as const,
-            href: `/places/states/${row.name.toLowerCase().replace(/\s+/g, "-")}`,
+            href: `/places/states/${slugify(row.name)}`,
           },
         ]
       : [];
@@ -59,7 +64,7 @@ export default async function ExplorePage() {
       <section className="page-hero">
         <div className="container">
           <span className="eyebrow">National explorer</span>
-          <h1>Explore Nigeria&apos;s environmental records</h1>
+          <h1>Map of oil spills and gas flares in Nigeria</h1>
           <p>
             Move from a national view to a spill, flare geography or place
             profile while keeping every source and time period visible.
@@ -98,7 +103,7 @@ export default async function ExplorePage() {
           <Metric
             label="States with detected flaring"
             value={formatNumber(flarePoints.length)}
-            detail="May 2026 tracker rows"
+            detail={`${flareMonthLabel} tracker rows`}
           />
           <Metric
             label="Gas flare total"
@@ -118,7 +123,7 @@ export default async function ExplorePage() {
         </div>
         <NigeriaMap
           points={[...spillPoints, ...flarePoints]}
-          polygons={states}
+          polygons={slimBoundaries(states)}
           height={680}
           center={[7.2, 8.3]}
           zoom={6}

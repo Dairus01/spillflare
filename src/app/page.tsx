@@ -7,6 +7,7 @@ import {
   getLatestSpills,
   getMetadata,
   getSpills,
+  latestFlareMonth,
   spillCoordinates,
 } from "@/lib/data";
 import {
@@ -14,9 +15,13 @@ import {
   formatNumber,
   formatVolume,
   numberOrNull,
+  slugify,
   spillPath,
   stateCodes,
 } from "@/lib/format";
+import { pageMetadata } from "@/lib/metadata";
+import { slimBoundaries } from "@/lib/geo-slim";
+import { operatorGroups } from "@/lib/operators";
 import { SectionHeading, SourceRail } from "@/components/ui";
 import type { MapPoint } from "@/types/domain";
 import type { Metadata } from "next";
@@ -24,37 +29,28 @@ import { datasetLicense, homeDescription, homeTitle, siteUrl } from "@/lib/site"
 import { parseW3cDate, trustedIncidentYear } from "@/lib/sitemap-date";
 import { buildSourceSummary } from "@/lib/source-summary";
 
-export const metadata: Metadata = {
-  title: { absolute: homeTitle },
-  description: homeDescription,
-  alternates: { canonical: "/" },
-  openGraph: {
-    title: homeTitle,
-    description: homeDescription,
-    type: "website",
-    url: "/",
-  },
-  twitter: {
-    card: "summary",
-    title: homeTitle,
-    description: homeDescription,
-  },
-};
+export const metadata: Metadata = pageMetadata({ title: homeTitle, description: homeDescription, path: "/", absoluteTitle: true });
 
 export default async function Home() {
-  const [metadata, latestSpills, allSpills, stateFlares, states] =
+  const [metadata, latestSpills, allSpills, stateFlares, states, flareMonth] =
     await Promise.all([
       getMetadata(),
       getLatestSpills(180),
       getSpills(),
       flarePeriod("state"),
       getGeo("states"),
+      latestFlareMonth("state"),
     ]);
+  const flareMonthLabel = formatDate(flareMonth, { month: "long", year: "numeric" });
   const retrievedAt = parseW3cDate(metadata.retrievedAt);
   const sourceSummary = buildSourceSummary(allSpills, metadata);
-  const spills2026 = allSpills.filter((row) =>
-    trustedIncidentYear(row, retrievedAt) === "2026",
-  );
+  const spillYears = new globalThis.Map<string, number>();
+  for (const row of allSpills) {
+    const year = trustedIncidentYear(row, retrievedAt);
+    if (year) spillYears.set(year, (spillYears.get(year) ?? 0) + 1);
+  }
+  const latestSpillYear = [...spillYears.keys()].sort().at(-1) ?? "";
+  const topOperators = [...operatorGroups(allSpills).values()].slice(0, 6);
   const mappedSpills: MapPoint[] = latestSpills.flatMap((row) => {
     const c = spillCoordinates(row);
     return c
@@ -80,9 +76,9 @@ export default async function Home() {
             lat,
             lng,
             title: `${row.name} State`,
-            subtitle: `${formatVolume(row.mscf)} · May 2026`,
+            subtitle: `${formatVolume(row.mscf)} · ${flareMonthLabel}`,
             kind: "flare" as const,
-            href: `/places/states/${row.name.toLowerCase().replace(/\s+/g, "-")}`,
+            href: `/places/states/${slugify(row.name)}`,
           },
         ]
       : [];
@@ -198,19 +194,19 @@ export default async function Home() {
                 <span>spill records in current retrieval</span>
               </div>
               <div>
-                <strong>{formatNumber(spills2026.length)}</strong>
-                <span>valid 2026 incident dates</span>
+                <strong>{formatNumber(spillYears.get(latestSpillYear))}</strong>
+                <span>records dated {latestSpillYear}</span>
               </div>
               <div>
                 <strong>{formatNumber(flarePoints.length)}</strong>
-                <span>states with flare detections in May 2026</span>
+                <span>states with flare detections in {flareMonthLabel}</span>
               </div>
             </div>
           </div>
           <div className="home-map">
             <NigeriaMap
               points={[...mappedSpills, ...flarePoints]}
-              polygons={states}
+              polygons={slimBoundaries(states)}
               height={570}
               center={[5.3, 6.3]}
               zoom={7}
@@ -264,7 +260,7 @@ export default async function Home() {
                 estimates independently.
               </p>
               <div className="card-meta">
-                <span>Through May 2026</span>
+                <span>Through {flareMonthLabel}</span>
                 <ArrowRight size={16} />
               </div>
             </Link>
@@ -282,6 +278,16 @@ export default async function Home() {
                 <ArrowRight size={16} />
               </div>
             </Link>
+          </div>
+        </div>
+      </section>
+      <section className="section">
+        <div className="container">
+          <SectionHeading eyebrow="Browse the records" title="Find records by company, place or year" />
+          <div className="card-grid">
+            <div className="card"><h3>By company</h3><ul className="link-list">{topOperators.map((group) => <li key={group.slug}><Link href={`/companies/${group.slug}`}>{group.name} oil spill records</Link></li>)}<li><Link href="/companies">All companies</Link></li></ul></div>
+            <div className="card"><h3>By place</h3><ul className="link-list"><li><Link href="/oil-spills/niger-delta">Niger Delta oil spills</Link></li>{["Rivers", "Bayelsa", "Delta", "Akwa Ibom", "Imo"].map((state) => <li key={state}><Link href={`/places/states/${slugify(state)}`}>Oil spills in {state} State</Link></li>)}<li><Link href="/places">All states</Link></li></ul></div>
+            <div className="card"><h3>By year and cause</h3><ul className="link-list">{[...spillYears.keys()].sort().reverse().slice(0, 4).map((year) => <li key={year}><Link href={`/oil-spills/archive/year/${year}`}>Oil spills in Nigeria in {year}</Link></li>)}<li><Link href="/oil-spills/causes">Causes of oil spills</Link></li><li><Link href="/oil-spills/analytics">Oil spill statistics</Link></li><li><Link href="/oil-spills/archive">All years</Link></li></ul></div>
           </div>
         </div>
       </section>
