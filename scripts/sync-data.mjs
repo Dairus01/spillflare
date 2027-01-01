@@ -133,7 +133,7 @@ const added = [...newById.keys()].filter((id) => !oldById.has(id));
 const changed = [...newById.keys()].filter((id) => oldById.has(id) && oldById.get(id) !== newById.get(id));
 const deleted = [...oldById.keys()].filter((id) => !newById.has(id));
 const anySourceChanged = Object.entries(metadata.sources).some(([key, value]) => value.sha256 && value.sha256 !== previousMetadata.sources?.[key]?.sha256);
-const hubPaths = anySourceChanged ? ["/", "/explore", "/oil-spills", "/oil-spills/archive", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares", "/gas-flares/companies", "/places", "/sitemap.xml"] : [];
+const hubPaths = anySourceChanged ? ["/", "/explore", "/oil-spills", "/oil-spills/archive", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares", "/gas-flares/companies", "/gas-flares/clusters", "/oil-blocks", "/companies", "/places", "/sitemap.xml"] : [];
 await writeFile(path.join(process.cwd(), "data", ".indexnow-changes.json"), JSON.stringify({ generatedAt: retrievedAt, paths: [...new Set([...added, ...changed, ...deleted].map((id) => `/oil-spills/${id}`).concat(hubPaths))] }, null, 2));
 
 await writeFile(path.join(outputDirectory, "metadata.json"), JSON.stringify(metadata, null, 2));

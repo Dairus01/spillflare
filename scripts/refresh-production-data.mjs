@@ -255,7 +255,7 @@ try {
   await atomicJson(runtimeMetadataFile, metadata);
   const changedPaths = [...delta.added, ...delta.changed, ...delta.removed].map((id) => `/oil-spills/${id}`);
   const sitemapYears = [...new Set([...delta.added, ...delta.changed].map((id) => nextSpills.find((row) => String(row.id) === id)?.incidentdate?.slice(0, 4)).filter(Boolean))];
-  const hubs = ["/", "/explore", "/oil-spills", "/oil-spills/archive", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares", "/gas-flares/companies", "/places", "/sitemap.xml", ...sitemapYears.map((year) => `/sitemaps/incidents-${year}.xml`)];
+  const hubs = ["/", "/explore", "/oil-spills", "/oil-spills/archive", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares", "/gas-flares/companies", "/gas-flares/clusters", "/oil-blocks", "/companies", "/places", "/sitemap.xml", ...sitemapYears.map((year) => `/sitemaps/incidents-${year}.xml`)];
   await atomicJson(path.join(root, "indexnow-changes.json"), { generatedAt: checkedAt, paths: [...new Set(changedPaths.concat(hubs))] });
   await setStatus({ lastCheckAt: checkedAt, lastSuccessfulRefresh: checkedAt, lastResult: "DATA_PROMOTED", contentHash, retrievedAt: checkedAt, changedSources: changedKeys, failures, sources: sourceStatus, oldSpillCount: previousSpills.length, newSpillCount: nextSpills.length, added: delta.added.length, changed: delta.changed.length, removed: delta.removed.length, currentRelease: releaseId, applicationSynchronized: false });
   const hooks = await synchronizeApplication();

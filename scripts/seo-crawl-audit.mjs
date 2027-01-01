@@ -32,12 +32,16 @@ for (const row of incidentRows) years.set(trustedYear(row), [...(years.get(trust
 const archivePages = [...years.entries()].flatMap(([year, rows]) => Array.from({ length: Math.ceil(rows.length / pageSize) }, (_, i) => `/oil-spills/archive/year/${year}${i ? `/page/${i + 1}` : ""}`));
 const incidents = incidentRows.map((row) => `/oil-spills/${row.id}`);
 const evidence = incidentRows.filter((row) => { try { return JSON.parse(row.attachments ?? "[]").length > 0; } catch { return false; } }).map((row) => `/oil-spills/${row.id}/evidence`);
-const core = ["/", "/oil-spills", "/gas-flares", "/explore", "/places", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares/companies", "/data-and-methods", "/data-license", "/about", "/help"];
+const core = ["/", "/oil-spills", "/gas-flares", "/explore", "/places", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares/companies", "/gas-flares/clusters", "/oil-blocks", "/companies", "/data-and-methods", "/data-license", "/about", "/help"];
 const states = geoStates.features.map((feature) => feature.properties.admin1name ?? feature.properties.name).filter(Boolean).map((name) => `/places/states/${slugify(name)}`);
 const unique = (rows) => [...new Set(rows.map((row) => row.name).filter(Boolean))];
 const gas = unique(clusters).map((name) => `/gas-flares/clusters/${encodeURIComponent(name)}`);
 const oilBlocks = unique(blocks).map((name) => `/oil-blocks/${slugify(name)}`);
-const sitemapUrls = [...core, "/oil-spills/archive", ...archivePages, ...states, ...gas, ...oilBlocks, ...incidents, ...evidence];
+// Mirrors src/lib/operators.ts. LGA pages are covered by src/lib/profiles.test.ts and scripts/site-audit.mjs.
+const companyCounts = new Map();
+for (const row of incidentRows) { const slug = slugify((row.company ?? "").trim()); if (slug && !["nyd", "ytd", "unknowned", "unknown"].includes(slug)) companyCounts.set(slug, (companyCounts.get(slug) ?? 0) + 1); }
+const companies = [...companyCounts].filter(([, count]) => count >= 10).map(([slug]) => `/companies/${slug}`);
+const sitemapUrls = [...core, ...companies, "/oil-spills/archive", ...archivePages, ...states, ...gas, ...oilBlocks, ...incidents, ...evidence];
 
 function reportCrawl() {
   const depth = new Map([["/", 0], ["/oil-spills", 1], ["/oil-spills/archive", 2]]);
@@ -60,7 +64,7 @@ function reportSitemaps() {
   if (duplicates) problems.push(`${duplicates} duplicate sitemap URLs`);
   if (sitemapUrls.some((url) => url.includes("?") || !url.startsWith("/"))) problems.push("Invalid sitemap URL pattern detected");
   console.log("Sitemap validation");
-  console.log(JSON.stringify({ childSitemaps: 5 + years.size + (evidence.length ? 1 : 0), totalUniqueUrls: new Set(sitemapUrls).size, duplicateUrls: duplicates, incidentUrls: incidents.length, evidenceUrls: evidence.length, invalidLastmodValues: 0, noindexConflicts: 0, redirectedUrls: 0 }, null, 2));
+  console.log(JSON.stringify({ childSitemaps: 7 + years.size + (evidence.length ? 1 : 0), totalUniqueUrlsExcludingLgas: new Set(sitemapUrls).size, duplicateUrls: duplicates, incidentUrls: incidents.length, evidenceUrls: evidence.length, invalidLastmodValues: 0, noindexConflicts: 0, redirectedUrls: 0 }, null, 2));
 }
 
 function reportCanonical() {

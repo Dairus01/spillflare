@@ -1,6 +1,7 @@
-import { getFlareRows, getGeo, getMetadata, getSpills, parseAttachments } from "@/lib/data";
+import { getFlareRows, getGeo, getLgaGroups, getMetadata, getSpills, parseAttachments } from "@/lib/data";
 import { archiveGroups, archivePageCount, archiveYearPath } from "@/lib/crawl-archive";
 import { slugify, spillPath } from "@/lib/format";
+import { operatorGroups } from "@/lib/operators";
 import { isIndexableSpill } from "@/lib/seo";
 import { parseW3cDate } from "@/lib/sitemap-date";
 import { siteUrl } from "@/lib/site";
@@ -19,23 +20,25 @@ const entry = (path: string, lastmod?: Date): SitemapEntry => ({ url: absolute(p
  * - Editorial/static pages omit lastmod because the repository has no per-page edit date.
  */
 async function createSitemapGroups(): Promise<SitemapGroup[]> {
-  const [metadata, spills, states, clusters, blocks] = await Promise.all([
-    getMetadata(), getSpills(), getGeo("states"), getFlareRows("cluster"), getFlareRows("block"),
+  const [metadata, spills, states, clusters, blocks, lgas] = await Promise.all([
+    getMetadata(), getSpills(), getGeo("states"), getFlareRows("cluster"), getFlareRows("block"), getLgaGroups(),
   ]);
   const snapshotChanged = parseW3cDate(metadata.retrievedAt);
   const groups = archiveGroups(spills, snapshotChanged);
   const uniqueNames = (rows: Array<{ name: string }>) => [...new Set(rows.map((row) => row.name).filter(Boolean))];
 
-  const corePaths = ["", "/oil-spills", "/gas-flares", "/explore", "/places", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares/companies", "/data-and-methods", "/data-license", "/about", "/help"];
+  const corePaths = ["", "/oil-spills", "/gas-flares", "/explore", "/places", "/oil-spills/analytics", "/oil-spills/causes", "/oil-spills/niger-delta", "/gas-flares/companies", "/gas-flares/clusters", "/oil-blocks", "/companies", "/data-and-methods", "/data-license", "/about", "/help"];
   const archiveEntries = [entry("/oil-spills/archive", snapshotChanged)];
   for (const [year, rows] of groups) {
     for (let page = 1; page <= archivePageCount(rows); page += 1) archiveEntries.push(entry(archiveYearPath(year, page), snapshotChanged));
   }
 
   const result: SitemapGroup[] = [
-    { name: "core", entries: corePaths.map((path) => entry(path, path === "" || path.includes("oil-spills") || path.includes("gas-flares") || path === "/explore" || path === "/places" ? snapshotChanged : undefined)) },
+    { name: "core", entries: corePaths.map((path) => entry(path, path === "" || path.includes("oil-spills") || path.includes("gas-flares") || path === "/explore" || ["/places", "/companies", "/oil-blocks"].includes(path) ? snapshotChanged : undefined)) },
     { name: "archive", entries: archiveEntries },
     { name: "states", entries: states.features.map((feature) => String(feature.properties.admin1name ?? feature.properties.name ?? "")).filter(Boolean).map((name) => entry(`/places/states/${slugify(name)}`, snapshotChanged)) },
+    { name: "lgas", entries: [...lgas.values()].filter((group) => group.indexable).map((group) => entry(group.path, snapshotChanged)) },
+    { name: "companies", entries: [...operatorGroups(spills).values()].filter((group) => group.indexable).map((group) => entry(`/companies/${group.slug}`, snapshotChanged)) },
     { name: "gas-flares", entries: uniqueNames(clusters).map((name) => entry(`/gas-flares/clusters/${encodeURIComponent(name)}`, snapshotChanged)) },
     { name: "oil-blocks", entries: uniqueNames(blocks).map((name) => entry(`/oil-blocks/${slugify(name)}`, snapshotChanged)) },
   ];
