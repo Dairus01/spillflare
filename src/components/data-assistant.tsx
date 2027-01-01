@@ -40,7 +40,8 @@ function renderAssistantText(text: string, messageId: string, partIndex: number)
 }
 
 export function DataAssistant() {
-  const [open, setOpen] = useState(false);
+  // The launcher mounts this component in response to a click, so start open.
+  const [open, setOpen] = useState(true);
   const [input, setInput] = useState("");
   const messageEndRef = useRef<HTMLDivElement>(null);
   const { messages, sendMessage, status, error, stop } = useChat({
