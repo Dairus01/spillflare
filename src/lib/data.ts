@@ -7,7 +7,10 @@ import type {
   SourceMetadata,
   SpillRow,
 } from "@/types/domain";
-import { numberOrNull, spillPath } from "@/lib/format";
+import { numberOrNull, slugify, spillPath } from "@/lib/format";
+import { buildLgaGroups } from "@/lib/lgas";
+import { memoBySource } from "@/lib/memo";
+import { operatorPath } from "@/lib/operators";
 import { parseW3cDate, trustedIncidentLastModified } from "@/lib/sitemap-date";
 import { mergeRuntimeMetadata, type RuntimeMetadata } from "@/lib/runtime-metadata";
 
@@ -89,20 +92,45 @@ export async function getLatestSpills(limit = 8) {
     .slice(0, limit);
 }
 
+const spillIndex = memoBySource((rows: SpillRow[]) => {
+  const byId = new Map<string, SpillRow>();
+  const byIncidentNumber = new Map<string, SpillRow>();
+  for (const row of rows) {
+    if (!byId.has(row.id)) byId.set(row.id, row);
+    if (row.incidentnumber && !byIncidentNumber.has(row.incidentnumber)) byIncidentNumber.set(row.incidentnumber, row);
+  }
+  return { byId, byIncidentNumber };
+});
+
+/** Record IDs win: some incident numbers are identical to another record's ID. */
 export async function findSpill(id: string) {
-  return (
-    (await getSpills()).find(
-      (row) => row.id === id || row.incidentnumber === id,
-    ) ?? null
-  );
+  const index = spillIndex(await getSpills());
+  return index.byId.get(id) ?? index.byIncidentNumber.get(id) ?? null;
+}
+
+let lgaCache: { spills: SpillRow[]; groups: ReturnType<typeof buildLgaGroups> } | undefined;
+
+export async function getLgaGroups() {
+  const [geo, spills, flares] = await Promise.all([getGeo("lgas"), getSpills(), getFlareRows("lga")]);
+  if (lgaCache?.spills !== spills) lgaCache = { spills, groups: buildLgaGroups(geo, spills, flares) };
+  return lgaCache.groups;
+}
+
+const latestMonth = memoBySource((rows: FlareRow[]) =>
+  rows.reduce((latest, row) => (row.month && row.month > latest && numberOrNull(row.mscf) !== null ? row.month : latest), ""),
+);
+
+export async function latestFlareMonth(area: Parameters<typeof getFlareRows>[0]) {
+  return latestMonth(await getFlareRows(area));
 }
 
 export async function flarePeriod(
   area: Parameters<typeof getFlareRows>[0],
-  period = "2026-05",
+  period?: string,
 ) {
+  const month = period ?? (await latestFlareMonth(area));
   return (await getFlareRows(area))
-    .filter((row) => row.month === period && numberOrNull(row.mscf) !== null)
+    .filter((row) => row.month === month && numberOrNull(row.mscf) !== null)
     .sort((a, b) => (numberOrNull(b.mscf) ?? 0) - (numberOrNull(a.mscf) ?? 0));
 }
 
@@ -181,11 +209,18 @@ export async function searchAll(query: string, limit = 30) {
         subtitle: row.sitelocationname ?? "Location not supplied",
         href: spillPath(row.id),
       });
-    if (results.length >= limit) return results;
+    if (results.length >= limit) break;
   }
+  const operators = new Map(
+    spills.flatMap((row) => {
+      const path = operatorPath(row.company);
+      return path && row.company!.toLowerCase().includes(needle) ? [[path, row.company!] as const] : [];
+    }),
+  );
+  for (const [href, title] of operators) results.unshift({ type: "Operator", title, subtitle: "Oil spill records by operator", href });
   const groups = [
     ["State", state, "/places/states/"],
-    ["LGA", lga, "/gas-flares?area=lga&name="],
+    ["LGA", lga, "/gas-flares?area=lga&q="],
     ["Flare cluster", cluster, "/gas-flares/clusters/"],
     ["Oil block", block, "/oil-blocks/"],
     ["Company", companies, "/gas-flares/companies?name="],
@@ -200,7 +235,7 @@ export async function searchAll(query: string, limit = 30) {
           type,
           title: row.name,
           subtitle: "Source-backed tracker record",
-          href: `${prefix}${encodeURIComponent(row.name.toLowerCase().replace(/\s+/g, "-"))}`,
+          href: `${prefix}${type === "LGA" || type === "Flare cluster" ? encodeURIComponent(row.name) : slugify(row.name)}`,
         });
   for (const feature of oilfields.features) {
     const name = String(feature.properties.name ?? "");
