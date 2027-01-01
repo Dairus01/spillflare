@@ -1,42 +1,56 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowLeft, FileImage, FileText, MapPin } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { NigeriaMap } from "@/components/map";
 import { DataNote, SourceRail } from "@/components/ui";
 import {
   findSpill,
   getFlareRows,
+  getLgaGroups,
   getMetadata,
   getSpills,
   parseAttachments,
   spillCoordinates,
 } from "@/lib/data";
-import { codedLabel, formatDate, formatNumber, slugify, spillPath, stateCodes } from "@/lib/format";
+import { codedLabel, formatDate, formatNumber, numberOrNull, slugify, spillPath, stateCodes } from "@/lib/format";
 import type { MapPoint } from "@/types/domain";
-import { isIndexableSpill, spillSeoDescription, spillSeoTitle, spillStateName, spillYear } from "@/lib/seo";
+import { isIndexableSpill, spillSeoDescription, spillSeoTitle, uniqueSpillTitle } from "@/lib/seo";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
+import { operatorPath } from "@/lib/operators";
+import { parseW3cDate, trustedIncidentYear } from "@/lib/sitemap-date";
+import { causeCategoryLabels, classifyCause } from "@/lib/spill-causes";
+import { spillStateNames } from "@/lib/spill-state";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
 import { siteUrl } from "@/lib/site";
 import { spillMentionsBlock } from "@/lib/geo-relations";
 import { concessionIdentityNames } from "@/data/concession-lineage";
+
+/** One address per record: an incident number redirects to the page for its record ID. */
+async function requireSpill(id: string) {
+  const row = await findSpill(id);
+  if (!row) notFound();
+  if (row.id !== id) permanentRedirect(spillPath(row.id));
+  return row;
+}
+
 export async function generateMetadata({
   params,
 }: {
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const row = await findSpill(id);
-  return {
-    title: row ? spillSeoTitle(row) : "Oil spill not found",
-    description: row ? spillSeoDescription(row) : undefined,
-    alternates: row ? { canonical: spillPath(row.id) } : undefined,
-    robots: row && !isIndexableSpill(row) ? { index: false, follow: true } : undefined,
-    openGraph: row ? {
-      title: spillSeoTitle(row),
-      description: spillSeoDescription(row),
-      type: "article",
-      url: spillPath(row.id),
-    } : undefined,
-  };
+  const row = await requireSpill(id);
+  const state = spillStateNames(row)[0];
+  return pageMetadata({
+    title: uniqueSpillTitle(row, await getSpills()),
+    description: spillSeoDescription(row),
+    path: spillPath(row.id),
+    type: "article",
+    noindex: !isIndexableSpill(row),
+    image: state ? ogImagePath("state", slugify(state)) : ogImagePath("page", "oil-spills"),
+  });
 }
 export default async function SpillDetailPage({
   params,
@@ -44,10 +58,13 @@ export default async function SpillDetailPage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const [row, metadata, allSpills, blockRows] = await Promise.all([findSpill(id), getMetadata(), getSpills(), getFlareRows("block")]);
-  if (!row) notFound();
-  const stateName = spillStateName(row);
-  const year = spillYear(row);
+  const [row, metadata, allSpills, blockRows, lgaGroups] = await Promise.all([requireSpill(id), getMetadata(), getSpills(), getFlareRows("block"), getLgaGroups()]);
+  const stateName = spillStateNames(row)[0] ?? null;
+  const year = trustedIncidentYear(row, parseW3cDate(metadata.retrievedAt));
+  const lgaGroup = [...lgaGroups.values()].find((group) => group.spills.includes(row)) ?? null;
+  const companyPath = operatorPath(row.company);
+  const cause = classifyCause(row.cause);
+  const quantity = numberOrNull(row.estimatedquantity);
   const coordinates = spillCoordinates(row);
   const attachments = parseAttachments(row);
   const point: MapPoint[] = coordinates
@@ -61,10 +78,10 @@ export default async function SpillDetailPage({
         },
       ]
     : [];
-  const relatedSpills = allSpills
+  const relatedSpills = (lgaGroup && lgaGroup.spills.length > 1 ? lgaGroup.spills : allSpills)
     .filter((candidate) =>
       candidate.id !== row.id &&
-      ((row.statesaffected && candidate.statesaffected === row.statesaffected) ||
+      (lgaGroup !== null || (row.statesaffected && candidate.statesaffected === row.statesaffected) ||
         (row.company && candidate.company === row.company)),
     )
     .sort((a, b) => String(b.incidentdate ?? "").localeCompare(String(a.incidentdate ?? "")))
@@ -81,34 +98,23 @@ export default async function SpillDetailPage({
     "@graph": [
       {
         "@type": "WebPage",
-        "@id": `${siteUrl}${recordPath}/#webpage`,
+        "@id": `${siteUrl}${recordPath}#webpage`,
         url: `${siteUrl}${recordPath}`,
         name: spillSeoTitle(row),
         description: spillSeoDescription(row),
         isPartOf: { "@id": `${siteUrl}/#website` },
-        datePublished: row.incidentdate || undefined,
+        temporalCoverage: year ? row.incidentdate : undefined,
         about: row.company ? { "@type": "Organization", name: row.company } : undefined,
-        spatialCoverage: stateName ? { "@type": "AdministrativeArea", name: `${stateName} State, Nigeria` } : undefined,
-      },
-      {
-        "@type": "BreadcrumbList",
-        itemListElement: [
-          { "@type": "ListItem", position: 1, name: "Oil spills", item: `${siteUrl}/oil-spills` },
-          ...(stateName ? [{ "@type": "ListItem", position: 2, name: stateName, item: `${siteUrl}/places/states/${slugify(stateName)}` }] : []),
-          { "@type": "ListItem", position: stateName ? 3 : 2, name: `Incident ${row.incidentnumber ?? row.id}`, item: `${siteUrl}${recordPath}` },
-        ],
+        spatialCoverage: stateName || coordinates ? { "@type": "Place", name: [row.sitelocationname, row.lga, stateName ? `${stateName} State` : null, "Nigeria"].filter(Boolean).join(", "), geo: coordinates ? { "@type": "GeoCoordinates", latitude: coordinates.lat, longitude: coordinates.lng } : undefined } : undefined,
       },
     ],
   };
   return (
     <>
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
+      <JsonLd data={structuredData} />
       <section className="detail-hero">
         <div className="container">
-          <div className="breadcrumbs">
-            <Link href="/oil-spills">Oil spills</Link> / {stateName ? <><Link href={`/places/states/${slugify(stateName)}`}>{stateName}</Link> / </> : null}Incident{" "}
-            {row.incidentnumber ?? row.id}
-          </div>
+          <Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, ...(stateName ? [{ label: stateName, href: `/places/states/${slugify(stateName)}` }] : []), ...(lgaGroup ? [{ label: lgaGroup.name, href: lgaGroup.path }] : []), { label: `Incident ${row.incidentnumber ?? row.id}`, href: recordPath }]} />
           <div className="detail-title">
             <div>
               <span className="badge">{row.status ?? "Recorded"}</span>
@@ -164,6 +170,13 @@ export default async function SpillDetailPage({
             <small>Source attachment links</small>
           </div>
         </div>
+        <section className="panel" style={{ marginBottom: 22 }}>
+          <div className="panel-head"><h2>Record summary</h2></div>
+          <div className="panel-body prose">
+            <p>The NOSDRA Oil Spill Monitor lists an oil spill{row.sitelocationname ? <> at <strong>{row.sitelocationname}</strong></> : null}{lgaGroup ? <> in <Link href={lgaGroup.path}>{lgaGroup.name}</Link></> : row.lga ? <> in {row.lga}</> : null}{stateName ? <>, <Link href={`/places/states/${slugify(stateName)}`}>{stateName} State</Link></> : null}{row.incidentdate ? <>, with an incident date of {formatDate(row.incidentdate, { day: "numeric", month: "long", year: "numeric" })}</> : null}. {row.company ? <>The company field names {companyPath ? <Link href={companyPath}>{row.company}</Link> : row.company}. </> : null}{cause.category === "missing" ? "No cause is supplied. " : <>The supplied cause is {causeCategoryLabels[cause.category].toLowerCase()}. </>}{quantity === null ? "No estimated quantity is supplied, which does not mean zero." : <>The estimated quantity is {formatNumber(quantity, 2)} barrels.</>}</p>
+            {row.status?.trim().toLowerCase() === "invalid" && <p><strong>The source marks this record as invalid.</strong> It stays visible for completeness.</p>}
+          </div>
+        </section>
         <div className="detail-layout">
           <div>
             <div className="panel">
@@ -303,11 +316,12 @@ export default async function SpillDetailPage({
             <div className="panel" style={{ marginTop: 22 }}>
               <div className="panel-head"><h3>Explore related records</h3></div>
               <div className="panel-body">
-                <p style={{ color: "var(--slate)", fontSize: 12 }}>Continue through records connected by state or company. Similar records do not necessarily describe the same event.</p>
+                <p style={{ color: "var(--slate)", fontSize: 12 }}>Continue through records connected by place or company. Similar records do not necessarily describe the same event.</p>
                 <div className="button-row">
                   {stateName && <Link className="button ghost" href={`/places/states/${slugify(stateName)}`}>All {stateName} records</Link>}
-                  {row.company && <Link className="button ghost" href={`/oil-spills?year=&company=${encodeURIComponent(row.company)}`}>{row.company} records</Link>}
-                  {year && <Link className="button ghost" href={`/oil-spills?year=${year}`}>{year} oil spills</Link>}
+                  {lgaGroup && <Link className="button ghost" href={lgaGroup.path}>{lgaGroup.name} records</Link>}
+                  {companyPath && <Link className="button ghost" href={companyPath}>{row.company} records</Link>}
+                  {year && <Link className="button ghost" href={`/oil-spills/archive/year/${year}`}>{year} oil spills</Link>}
                   {relatedBlocks.map((blockName) => <Link className="button ghost" href={`/oil-blocks/${slugify(blockName)}`} key={blockName}>{blockName} profile</Link>)}
                 </div>
                 {relatedSpills.length > 0 && <div className="record-list" style={{ marginTop: 12 }}>{relatedSpills.map((related) => <Link className="record-row" key={related.id} href={spillPath(related.id)}><time>{formatDate(related.incidentdate, { year: "numeric", month: "short" })}</time><div><strong>{related.incidentnumber ?? related.id}</strong><p>{related.sitelocationname ?? related.lga ?? "Location not supplied"}</p></div></Link>)}</div>}

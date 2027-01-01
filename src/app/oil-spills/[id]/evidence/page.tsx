@@ -1,12 +1,20 @@
 import type { Metadata } from "next";
 import Image from "next/image";
-import Link from "next/link";
 import { ExternalLink, FileText } from "lucide-react";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { DataNote } from "@/components/ui";
-import { findSpill, parseAttachments } from "@/lib/data";
-import { spillPath } from "@/lib/format";
-import { spillSeoTitle } from "@/lib/seo";
+import { findSpill, getSpills, parseAttachments } from "@/lib/data";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
+import { formatDate, spillPath } from "@/lib/format";
+import { uniqueSpillTitle, spillStateName } from "@/lib/seo";
+
+async function requireSpill(id: string) {
+  const row = await findSpill(id);
+  if (!row) notFound();
+  if (row.id !== id) permanentRedirect(`${spillPath(row.id)}/evidence`);
+  return row;
+}
 
 export async function generateMetadata({
   params,
@@ -14,15 +22,16 @@ export async function generateMetadata({
   params: Promise<{ id: string }>;
 }): Promise<Metadata> {
   const { id } = await params;
-  const row = await findSpill(id);
-  if (!row) return { title: "Oil spill evidence not found" };
+  const row = await requireSpill(id);
   const attachments = parseAttachments(row);
-  return {
-    title: `Evidence for ${spillSeoTitle(row)}`,
-    description: `Source attachments and investigation documents associated with oil spill incident ${row.incidentnumber ?? row.id}.`,
-    alternates: { canonical: `${spillPath(row.id)}/evidence` },
-    robots: attachments.length ? undefined : { index: false, follow: true },
-  };
+  const place = [row.sitelocationname, row.lga, spillStateName(row)].filter(Boolean).join(", ") || "an unspecified location";
+  return pageMetadata({
+    title: `Evidence for ${uniqueSpillTitle(row, await getSpills())}`,
+    description: `${attachments.length} source ${attachments.length === 1 ? "file" : "files"} for the oil spill at ${place}${row.incidentdate ? `, ${formatDate(row.incidentdate)}` : ""}: photographs and Joint Investigation Visit documents listed by NOSDRA. Incident ${row.incidentnumber ?? row.id}.`,
+    path: `${spillPath(row.id)}/evidence`,
+    noindex: !attachments.length,
+    image: ogImagePath("page", "oil-spills"),
+  });
 }
 export default async function EvidencePage({
   params,
@@ -30,21 +39,15 @@ export default async function EvidencePage({
   params: Promise<{ id: string }>;
 }) {
   const { id } = await params;
-  const row = await findSpill(id);
-  if (!row) notFound();
+  const row = await requireSpill(id);
   const attachments = parseAttachments(row);
   return (
     <>
       <section className="page-hero">
         <div className="container">
-          <div className="breadcrumbs">
-            <Link href={spillPath(row.id)}>
-              Incident {row.incidentnumber ?? row.id}
-            </Link>{" "}
-            / Evidence
-          </div>
+          <Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: `Incident ${row.incidentnumber ?? row.id}`, href: spillPath(row.id) }, { label: "Evidence", href: `${spillPath(row.id)}/evidence` }]} />
           <span className="eyebrow">Source attachments</span>
-          <h1>Evidence & documents</h1>
+          <h1>Evidence for the oil spill at {row.sitelocationname ?? row.lga ?? "an unspecified location"}</h1>
           <p>
             Files listed in the NOSDRA source record for{" "}
             {row.sitelocationname ?? "this incident"}.
@@ -72,7 +75,7 @@ export default async function EvidencePage({
                 {image ? (
                   <Image
                     src={href}
-                    alt={item.caption || `Incident evidence ${index + 1}`}
+                    alt={`${item.caption || `Photograph ${index + 1}`}: oil spill at ${row.sitelocationname ?? "an unspecified location"}`}
                     width={640}
                     height={430}
                     unoptimized
