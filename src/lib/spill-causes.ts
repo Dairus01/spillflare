@@ -1,5 +1,6 @@
 import type { SpillRow } from "@/types/domain";
 import { formatDate, spillPath } from "@/lib/format";
+import { memoByArguments } from "@/lib/memo";
 import { isIndexableSpill } from "@/lib/seo";
 import { trustedIncidentLastModified } from "@/lib/sitemap-date";
 import { spillStateNames } from "@/lib/spill-state";
@@ -184,7 +185,7 @@ function summarize(
   };
 }
 
-export function buildCauseAnalysis(
+function computeCauseAnalysis(
   rows: SpillRow[],
   retrievedAt?: Date,
   selectedYear?: string,
@@ -221,3 +222,6 @@ export function causeRecordHref(row: SpillRow) {
 export function causeRecordDate(row: SpillRow) {
   return formatDate(row.incidentdate);
 }
+
+/** Cached per snapshot: the full table is read once, not on every page view. */
+export const buildCauseAnalysis = memoByArguments(computeCauseAnalysis);

@@ -1,5 +1,6 @@
 import type { SpillRow } from "@/types/domain";
 import { numberOrNull } from "@/lib/format";
+import { memoByArguments } from "@/lib/memo";
 import { isIndexableSpill } from "@/lib/seo";
 import { trustedIncidentLastModified } from "@/lib/sitemap-date";
 import { spillStateNames } from "@/lib/spill-state";
@@ -18,7 +19,7 @@ function supplied(value?: string | null) {
   return normalized || null;
 }
 
-export function buildNationalSpillOverview(
+function computeNationalSpillOverview(
   rows: SpillRow[],
   retrievedAt?: Date,
 ) {
@@ -86,3 +87,6 @@ export function buildNationalSpillOverview(
     missingIncidentNumber,
   };
 }
+
+/** Cached per snapshot: the full table is read once, not on every page view. */
+export const buildNationalSpillOverview = memoByArguments(computeNationalSpillOverview);

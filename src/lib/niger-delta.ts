@@ -1,6 +1,7 @@
 import type { SpillRow } from "@/types/domain";
 import { numberOrNull, slugify } from "@/lib/format";
 import { isIndexableSpill } from "@/lib/seo";
+import { memoByArguments } from "@/lib/memo";
 import { trustedIncidentLastModified } from "@/lib/sitemap-date";
 import { spillStateNames } from "@/lib/spill-state";
 import {
@@ -193,7 +194,7 @@ function summary(items: RegionalRecord[], year: string | null): RegionalSummary 
   };
 }
 
-export function buildNigerDeltaAnalysis(
+function computeNigerDeltaAnalysis(
   rows: SpillRow[],
   retrievedAt?: Date,
   selectedYear?: string,
@@ -247,3 +248,6 @@ export function buildNigerDeltaAnalysis(
 export function regionalCoordinates(row: SpillRow) {
   return coordinates(row);
 }
+
+/** Cached per snapshot: the full table is read once, not on every page view. */
+export const buildNigerDeltaAnalysis = memoByArguments(computeNigerDeltaAnalysis);

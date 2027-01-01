@@ -59,11 +59,22 @@ export function uniqueLatestRows(rows: FlareRow[]) {
   return [...latest.values()];
 }
 
+const blockPatterns = new Map<string, RegExp | null>();
+
+/** One compiled pattern per block name: this runs against every spill record. */
+function blockPattern(blockName: string) {
+  let pattern = blockPatterns.get(blockName);
+  if (pattern === undefined) {
+    const tokens = blockName.match(/^(OML|OPL|Block)\s*([0-9]+[A-Z]?)$/i);
+    pattern = tokens ? new RegExp(`\\b${tokens[1]}[-\\s]*0*${tokens[2]}\\b`, "i") : null;
+    blockPatterns.set(blockName, pattern);
+  }
+  return pattern;
+}
+
 export function spillMentionsBlock(row: SpillRow, blockName: string) {
   const source = [row.sitelocationname, row.descriptionofimpact].filter(Boolean).join(" ");
   if (!source) return false;
-  const tokens = blockName.match(/^(OML|OPL|Block)\s*([0-9]+[A-Z]?)$/i);
-  if (!tokens) return slugify(source).includes(slugify(blockName));
-  const [, prefix, number] = tokens;
-  return new RegExp(`\\b${prefix}[-\\s]*0*${number}\\b`, "i").test(source);
+  const pattern = blockPattern(blockName);
+  return pattern ? pattern.test(source) : slugify(source).includes(slugify(blockName));
 }
