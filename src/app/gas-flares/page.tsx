@@ -5,29 +5,18 @@ import { ExportLink } from "@/components/export-link";
 import { FlareTrend } from "@/components/flare-chart";
 import { NigeriaMap } from "@/components/map";
 import { DataNote, Metric, SourceRail } from "@/components/ui";
-import { getFlareRows, getMetadata } from "@/lib/data";
+import { getFlareRows, getLgaGroups, getMetadata } from "@/lib/data";
 import { formatDate, formatNumber, formatVolume, numberOrNull, slugify, titleCase } from "@/lib/format";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
 import { datasetLicense, siteUrl } from "@/lib/site";
 import type { MapPoint } from "@/types/domain";
 
 const title = "Gas Flaring in Nigeria: Tracker, Map & Data | SpillFlare";
-const openGraphTitle = "Gas Flaring in Nigeria: Tracker, Map & Data";
 const description = "Explore gas flaring in Nigeria using monthly estimates by state, LGA, cluster and oil block, with interactive maps, trends and downloadable data.";
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const params = await searchParams;
-  return {
-    title: { absolute: title },
-    description,
-    alternates: { canonical: "/gas-flares" },
-    robots: Object.keys(params).length ? { index: false, follow: true } : undefined,
-    openGraph: {
-      title: openGraphTitle,
-      description,
-      url: "/gas-flares",
-    },
-    twitter: { card: "summary", title: openGraphTitle, description },
-  };
+  return pageMetadata({ title, description, path: "/gas-flares", absoluteTitle: true, noindex: Object.keys(params).length > 0, image: ogImagePath("page", "gas-flares") });
 }
 const validAreas = ["state", "lga", "cluster", "block", "onshore_offshore"] as const;
 const areaOptions: Record<typeof validAreas[number], string> = {
@@ -53,10 +42,17 @@ export default async function GasFlaresPage({
     ? requested as typeof validAreas[number]
     : "state";
   const metadataKey = `flare${area === "lga" ? "Lga" : area === "onshore_offshore" ? "OnshoreOffshore" : area[0].toUpperCase() + area.slice(1)}`;
-  const [allRows, metadata] = await Promise.all([
+  const [allRows, metadata, lgaGroups] = await Promise.all([
     getFlareRows(area),
     getMetadata(),
+    getLgaGroups(),
   ]);
+  const lgaPaths = new Map([...lgaGroups.values()].filter((group) => group.flares.length).map((group) => [group.trackerName, group.path]));
+  const areaPath = (name: string) =>
+    area === "cluster" ? `/gas-flares/clusters/${encodeURIComponent(name)}`
+      : area === "block" ? `/oil-blocks/${slugify(name)}`
+        : area === "state" ? `/places/states/${slugify(name)}`
+          : lgaPaths.get(name);
   const periodRows = allRows.filter((row) => row.month && numberOrNull(row.mscf) !== null);
   const months = [...new Set(periodRows.map((row) => row.month as string))].sort();
   const latestPeriod = months.at(-1) ?? metadata.sources[metadataKey]?.latestObservation ?? "";
@@ -92,13 +88,7 @@ export default async function GasFlaresPage({
           title: row.name,
           subtitle: `${formatVolume(row.mscf)} · ${period}`,
           kind: "flare" as const,
-          href: area === "cluster"
-            ? `/gas-flares/clusters/${row.name}`
-            : area === "block"
-              ? `/oil-blocks/${row.name.toLowerCase().replace(/\s+/g, "-")}`
-              : area === "state"
-                ? `/places/states/${slugify(row.name)}`
-              : undefined,
+          href: areaPath(row.name),
         }]
       : [];
   });
@@ -132,6 +122,9 @@ export default async function GasFlaresPage({
           <p>Explore monthly gas flare estimates across Nigeria by state, LGA, flare cluster and oil block. Compare detected flaring within one geographic level at a time, inspect recent trends and export source-backed data with dates and limitations visible.</p>
           <div className="button-row">
             <Link className="button secondary" href="/gas-flares/companies"><Building2 size={17} />Historical gas flaring by company</Link>
+            <Link className="button secondary" href="/gas-flares/clusters">Gas flare clusters</Link>
+            <Link className="button secondary" href="/oil-blocks">Oil blocks</Link>
+            <Link className="button secondary" href="/places">States and LGAs</Link>
           </div>
         </div>
       </section>
@@ -171,13 +164,13 @@ export default async function GasFlaresPage({
           <div className="panel">
             <div className="panel-head"><h2>Largest reported gas flare values</h2><span className="mono">{period}</span></div>
             <div className="record-list">
-              {visibleRows.map((row, index) => <Link className="record-row" key={row.name} href={area === "cluster" ? `/gas-flares/clusters/${row.name}` : area === "block" ? `/oil-blocks/${row.name.toLowerCase().replace(/\s+/g, "-")}` : area === "state" ? `/places/states/${slugify(row.name)}` : `/search?q=${encodeURIComponent(row.name)}`}><time>#{String((page - 1) * pageSize + index + 1).padStart(2, "0")}</time><div><strong>{area === "state" ? `Gas flaring in ${row.name} State` : row.name}</strong><p>{formatVolume(row.mscf)}</p></div><span className="status warning"><Flame size={12} />Detected</span></Link>)}
+              {visibleRows.map((row, index) => { const href = areaPath(row.name); const content = <><time>#{String((page - 1) * pageSize + index + 1).padStart(2, "0")}</time><div><strong>{area === "state" ? `Gas flaring in ${row.name} State` : row.name}</strong><p>{formatVolume(row.mscf)}</p></div><span className="status warning"><Flame size={12} />Detected</span></>; return href ? <Link className="record-row" key={row.name} href={href}>{content}</Link> : <div className="record-row" key={row.name}>{content}</div>; })}
             </div>
             <div className="flare-pagination" aria-label="Cluster pagination">
               <span>Showing {(page - 1) * pageSize + 1}–{Math.min(page * pageSize, filtered.length)} of {filtered.length}</span>
               <div>
-                <Link className={page === 1 ? "button disabled" : "button ghost"} href={pageHref(page - 1)} aria-disabled={page === 1} tabIndex={page === 1 ? -1 : undefined}><ArrowLeft size={14} />Previous</Link>
-                <Link className={page === pageCount ? "button disabled" : "button ghost"} href={pageHref(page + 1)} aria-disabled={page === pageCount} tabIndex={page === pageCount ? -1 : undefined}>Next<ArrowRight size={14} /></Link>
+                <Link className={page === 1 ? "button disabled" : "button ghost"} rel="nofollow" href={pageHref(page - 1)} aria-disabled={page === 1} tabIndex={page === 1 ? -1 : undefined}><ArrowLeft size={14} />Previous</Link>
+                <Link className={page === pageCount ? "button disabled" : "button ghost"} rel="nofollow" href={pageHref(page + 1)} aria-disabled={page === pageCount} tabIndex={page === pageCount ? -1 : undefined}>Next<ArrowRight size={14} /></Link>
               </div>
             </div>
           </div>

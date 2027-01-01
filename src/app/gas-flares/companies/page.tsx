@@ -1,20 +1,20 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { BarChart3, CalendarRange, Info, TableProperties } from "lucide-react";
 import { CompanyFlareHistory } from "@/components/company-flare-history";
 import { ExportLink } from "@/components/export-link";
 import { DataNote, SourceRail } from "@/components/ui";
 import { getFlareRows, getMetadata } from "@/lib/data";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { JsonLd } from "@/components/json-ld";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
+import { siteUrl } from "@/lib/site";
 import { formatDate, formatNumber, formatVolume, numberOrNull } from "@/lib/format";
+
+const description = "Historical gas flare estimates by company in Nigeria from the Gas Flare Tracker, month by month. The company series ends in October 2020.";
 
 export async function generateMetadata({ searchParams }: { searchParams: SearchParams }): Promise<Metadata> {
   const params = await searchParams;
-  return {
-    title: "Historical company flare estimates",
-    description: "Explore source-supplied historical gas flare estimates by company through October 2020.",
-    alternates: { canonical: "/gas-flares/companies" },
-    robots: Object.keys(params).length ? { index: false, follow: true } : undefined,
-  };
+  return pageMetadata({ title: "Gas Flaring by Company in Nigeria, 2012–2020", description, path: "/gas-flares/companies", noindex: Object.keys(params).length > 0, image: ogImagePath("page", "gas-flares") });
 }
 
 type SearchParams = Promise<Record<string, string | string[] | undefined>>;
@@ -77,13 +77,12 @@ export default async function CompanyPage({ searchParams }: { searchParams: Sear
     <>
       <section className="analytics-hero company-analytics-hero">
         <div className="container">
-          <div className="breadcrumbs">
-            <Link href="/">Home</Link> / <Link href="/gas-flares">Gas flares</Link> / Historical company data
-          </div>
+          <JsonLd data={{ "@context": "https://schema.org", "@type": "CollectionPage", "@id": `${siteUrl}/gas-flares/companies#webpage`, url: `${siteUrl}/gas-flares/companies`, name: "Gas flaring by company in Nigeria", description, temporalCoverage: `${firstMonth}/${finalMonth}`, isPartOf: { "@id": `${siteUrl}/#website` }, about: { "@id": `${siteUrl}/gas-flares#dataset` } }} />
+          <Breadcrumbs items={[{ label: "Gas flaring", href: "/gas-flares" }, { label: "Historical company data", href: "/gas-flares/companies" }]} />
           <div className="analytics-hero-grid">
             <div>
               <span className="eyebrow">Source-supplied company associations</span>
-              <h1>Historical company flare estimates</h1>
+              <h1>Gas flaring by company in Nigeria: historical estimates</h1>
               <p>Compare monthly tracker estimates by company across the complete supplied period. This is historical evidence, not a current company ranking.</p>
             </div>
             <ExportLink href="/api/export?dataset=flares&area=company" label="Download historical data" />
