@@ -1,21 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { ArrowRight, Database, FileText, Scale } from "lucide-react";
+import { pageMetadata } from "@/lib/metadata";
 import { DataNote } from "@/components/ui";
 
-export const metadata: Metadata = {
+export const metadata: Metadata = pageMetadata({
   title: "Data License and Reuse",
   description:
     "Learn how SpillFlare handles reuse, attribution and licensing for its original analysis, visualizations and third-party oil spill and gas flare source records.",
-  alternates: { canonical: "/data-license" },
-  openGraph: {
-    title: "Data License and Reuse | SpillFlare",
-    description:
-      "Reuse and attribution guidance for SpillFlare material and third-party environmental source records.",
-    type: "website",
-    url: "/data-license",
-  },
-};
+  path: "/data-license",
+});
 
 export default function DataLicensePage() {
   return (

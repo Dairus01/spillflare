@@ -3,7 +3,9 @@ import Link from "next/link";
 import { ArrowRight, Eye, Map, ShieldCheck } from "lucide-react";
 import { SectionHeading } from "@/components/ui";
 
-export const metadata: Metadata = { title: "About", alternates: { canonical: "/about" } };
+import { pageMetadata } from "@/lib/metadata";
+
+export const metadata: Metadata = pageMetadata({ title: "About SpillFlare, Nigeria's Open Spill and Flare Records", description: "SpillFlare is an independent public-interest platform by Dairus Okoh that makes Nigeria's oil spill and gas flare records easier to search and check.", path: "/about" });
 
 export default function AboutPage() {
   return <>
