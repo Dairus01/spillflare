@@ -88,13 +88,21 @@ export function NigeriaMap({
           fillColor: color,
           fillOpacity: 0.95,
         });
-        const link = point.href
-          ? `<a href="${point.href}">Open record</a>`
-          : "";
+        // Build nodes, not HTML: source text must never be parsed as markup.
+        const popup = document.createElement("div");
+        const heading = document.createElement("strong");
+        heading.textContent = point.title;
+        const detail = document.createElement("div");
+        detail.textContent = point.subtitle ?? "";
+        popup.append(heading, detail);
+        if (point.href) {
+          const link = document.createElement("a");
+          link.href = point.href;
+          link.textContent = "Open record";
+          popup.append(link);
+        }
         marker
-          .bindPopup(
-            `<strong>${point.title}</strong><br><span>${point.subtitle ?? ""}</span><br>${link}`,
-          )
+          .bindPopup(popup)
           .addTo(map!);
       });
 
