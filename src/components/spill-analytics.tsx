@@ -1,5 +1,6 @@
 "use client";
 
+import Link from "next/link";
 import { useMemo, useState } from "react";
 import { ArrowDown, ArrowUp, ArrowUpDown } from "lucide-react";
 import {
@@ -43,7 +44,7 @@ function SortButton({ label, column, active, direction, onSort }: { label: strin
   );
 }
 
-export function CompanyPerformanceTable({ rows }: { rows: CompanyAnalyticsRow[] }) {
+export function CompanyPerformanceTable({ rows }: { rows: Array<CompanyAnalyticsRow & { href?: string | null }> }) {
   const [sortKey, setSortKey] = useState<SortKey>("reportedSpills");
   const [direction, setDirection] = useState<SortDirection>("desc");
   const sorted = useMemo(() => [...rows].sort((a, b) => {
@@ -76,7 +77,7 @@ export function CompanyPerformanceTable({ rows }: { rows: CompanyAnalyticsRow[] 
         <tbody>
           {sorted.map((row) => (
             <tr key={row.company}>
-              <td><strong>{row.company}</strong></td>
+              <td><strong>{row.href ? <Link href={row.href}>{row.company}</Link> : row.company}</strong></td>
               <td className="numeric">{integer.format(row.reportedSpills)}</td>
               <td className="numeric"><strong>{volume.format(row.reportedVolume)} bbl</strong><small>{row.quantitySupplied} of {row.reportedSpills} rows supplied quantity</small></td>
               <td className="numeric">{percentage(row.noJiv, row.reportedSpills)}% <span>({row.noJiv})</span></td>

@@ -7,6 +7,8 @@ import { getMetadata, getSpills } from "@/lib/data";
 import { causeCategoryLabels, causeRecordDate, causeRecordHref, buildCauseAnalysis } from "@/lib/spill-causes";
 import { formatDate, formatNumber, slugify } from "@/lib/format";
 import { parseW3cDate } from "@/lib/sitemap-date";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
 import { siteUrl } from "@/lib/site";
 
 const title = "Causes of Oil Spills in Nigeria: What Records Show";
@@ -14,12 +16,7 @@ const description = "Explore reported causes in Nigeria's public NOSDRA oil-spil
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<{ year?: string }> }): Promise<Metadata> {
   const params = await searchParams;
-  return {
-    title, description,
-    alternates: { canonical: "/oil-spills/causes" },
-    robots: params.year ? { index: false, follow: true } : undefined,
-    openGraph: { title, description, url: "/oil-spills/causes", type: "website" },
-  };
+  return pageMetadata({ title, description, path: "/oil-spills/causes", noindex: Boolean(params.year), image: ogImagePath("page", "causes") });
 }
 
 function percent(value: number, total: number) {
@@ -56,16 +53,15 @@ export default async function OilSpillCausesPage({ searchParams }: { searchParam
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "CollectionPage", "@id": `${siteUrl}/oil-spills/causes#webpage`, url: `${siteUrl}/oil-spills/causes`, name: title, description, isPartOf: { "@id": `${siteUrl}/#website` }, about: { "@id": `${siteUrl}/oil-spills#dataset` }, mainEntity: { "@id": `${siteUrl}/oil-spills#dataset` } },
-      { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: siteUrl }, { "@type": "ListItem", position: 2, name: "Oil spills", item: `${siteUrl}/oil-spills` }, { "@type": "ListItem", position: 3, name: "Reported causes", item: `${siteUrl}/oil-spills/causes` }] },
       { "@type": "FAQPage", mainEntity: faq.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })) },
     ],
   };
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-    <section className="analytics-hero"><div className="container"><div className="breadcrumbs"><Link href="/oil-spills">Oil spills</Link> / Reported causes</div><div className="analytics-hero-grid"><div><span className="eyebrow">NOSDRA source analysis</span><h1>Causes of Oil Spills in Nigeria: What the Public Records Show</h1><p>Explore the cause classifications recorded in Nigeria&apos;s public oil-spill records. SpillFlare summarizes source-record values using the current NOSDRA snapshot; it does not independently determine fault or legal responsibility.</p></div><div className="analytics-hero-actions"><Link className="button secondary" href="/oil-spills"><ArrowLeft size={16} />Incident explorer</Link></div></div></div></section>
+    <section className="analytics-hero"><div className="container"><Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: "Reported causes", href: "/oil-spills/causes" }]} /><div className="analytics-hero-grid"><div><span className="eyebrow">NOSDRA source analysis</span><h1>Causes of Oil Spills in Nigeria: What the Public Records Show</h1><p>Explore the cause classifications recorded in Nigeria&apos;s public oil-spill records. SpillFlare summarizes source-record values using the current NOSDRA snapshot; it does not independently determine fault or legal responsibility.</p></div><div className="analytics-hero-actions"><Link className="button secondary" href="/oil-spills"><ArrowLeft size={16} />Incident explorer</Link></div></div></div></section>
     <SourceRail label="NOSDRA Oil Spill Monitor · reported-cause classifications" observation={sourceMetadata.sources.spillsPrimary.latestObservation} retrieved={sourceMetadata.retrievedAt} />
-    <main className="wide-container analytics-page causes-page">
+    <div className="wide-container analytics-page causes-page">
       <section className="analytics-intro panel" aria-label="Cause statistics scope"><div><span className="eyebrow">Current source snapshot</span><h2>How to read the cause statistics</h2><p>Snapshot retrieved {snapshotDate}. The analysis covers {formatNumber(national.consideredRecords)} indexable source records with trusted incident dates. One row is a source incident record, not necessarily an independently verified unique physical spill event.</p></div><div className="analytics-intro-links"><Link className="text-link" href="/oil-spills">Search all oil-spill records</Link><Link className="text-link" href="/oil-spills/analytics">Explore yearly statistics</Link><Link className="text-link" href="/data-and-methods">Read the data and methods</Link><Link className="text-link" href="/data-license">Review data reuse terms</Link></div></section>
 
       <section className="analytics-summary causes-summary" aria-label="Cause data coverage"><div><span>Trusted records considered</span><strong>{formatNumber(national.consideredRecords)}</strong><small>indexable source rows</small></div><div><span>Cause value supplied</span><strong>{formatNumber(national.populatedCause)}</strong><small>{percent(national.populatedCause, national.consideredRecords)} of considered records</small></div><div><span>Cause not supplied</span><strong>{formatNumber(national.missingCause)}</strong><small>{percent(national.missingCause, national.consideredRecords)} missing</small></div><div><span>Yet to determine</span><strong>{formatNumber(national.uncertainCause)}</strong><small>explicit source classification</small></div></section>
@@ -89,6 +85,6 @@ export default async function OilSpillCausesPage({ searchParams }: { searchParam
       <section className="analytics-section authority-explainer" aria-labelledby="interpret-heading"><div className="card"><div className="card-icon"><Database size={21} /></div><h2 id="interpret-heading">What can these figures show?</h2><p>They show how the current source records classify reported causes, how those classifications are distributed and where records with each classification are represented. The source may reflect Joint Investigation Visit processes, later revisions or incomplete reporting.</p><p>They cannot independently establish technical correctness, legal responsibility, environmental severity, or whether two rows describe separate physical events.</p></div><div className="card"><div className="card-icon"><BarChart3 size={21} /></div><h2>What can cause an oil spill?</h2><p>{causeCategoryLabels.sabotage} entries preserve the source&apos;s sabotage/theft classification; equipment failure, corrosion and operational/maintenance error preserve the source&apos;s separate codes. “Other” values remain source-specific rather than being treated as a single proven mechanism.</p><p><Link className="text-link" href="/data-and-methods">Read the full source and date methodology</Link></p></div></section>
 
       <section className="analytics-section analytics-faq" aria-labelledby="faq-heading"><div className="analytics-section-head"><div><span className="section-icon teal"><TableProperties size={19} /></span><div><span className="eyebrow">Questions about cause data</span><h2 id="faq-heading">Nigeria oil-spill causes FAQ</h2></div></div></div><div className="faq">{faq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div></section>
-    </main>
+    </div>
   </>;
 }

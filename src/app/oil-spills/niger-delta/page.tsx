@@ -16,6 +16,8 @@ import {
 } from "@/lib/niger-delta";
 import { formatDate, formatNumber, slugify, spillPath } from "@/lib/format";
 import { parseW3cDate } from "@/lib/sitemap-date";
+import { Breadcrumbs } from "@/components/breadcrumbs";
+import { ogImagePath, pageMetadata } from "@/lib/metadata";
 import { siteUrl } from "@/lib/site";
 import type { MapPoint } from "@/types/domain";
 
@@ -24,13 +26,7 @@ const description = "Explore Niger Delta oil-spill records, state trends, report
 
 export async function generateMetadata({ searchParams }: { searchParams: Promise<Record<string, string | string[] | undefined>> }): Promise<Metadata> {
   const params = await searchParams;
-  return {
-    title, description,
-    alternates: { canonical: "/oil-spills/niger-delta" },
-    robots: Object.keys(params).length ? { index: false, follow: true } : undefined,
-    openGraph: { title, description, type: "website", url: "/oil-spills/niger-delta" },
-    twitter: { card: "summary", title, description },
-  };
+  return pageMetadata({ title, description, path: "/oil-spills/niger-delta", noindex: Object.keys(params).length > 0, image: ogImagePath("page", "niger-delta") });
 }
 
 function firstValue(value: string | string[] | undefined) {
@@ -82,16 +78,15 @@ export default async function NigerDeltaPage({
     "@context": "https://schema.org",
     "@graph": [
       { "@type": "CollectionPage", "@id": `${siteUrl}/oil-spills/niger-delta#webpage`, url: `${siteUrl}/oil-spills/niger-delta`, name: title, description, isPartOf: { "@id": `${siteUrl}/#website` }, about: { "@id": `${siteUrl}/oil-spills#dataset` }, mainEntity: { "@id": `${siteUrl}/oil-spills#dataset` } },
-      { "@type": "BreadcrumbList", itemListElement: [{ "@type": "ListItem", position: 1, name: "Home", item: siteUrl }, { "@type": "ListItem", position: 2, name: "Oil spills", item: `${siteUrl}/oil-spills` }, { "@type": "ListItem", position: 3, name: "Niger Delta", item: `${siteUrl}/oil-spills/niger-delta` }] },
       { "@type": "FAQPage", mainEntity: faq.map((item) => ({ "@type": "Question", name: item.question, acceptedAnswer: { "@type": "Answer", text: item.answer } })) },
     ],
   };
 
   return <>
     <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }} />
-    <section className="analytics-hero"><div className="container"><div className="breadcrumbs"><Link href="/oil-spills">Oil spills</Link> / Niger Delta</div><div className="analytics-hero-grid"><div><span className="eyebrow">NOSDRA regional source analysis</span><h1>Oil Spills in the Niger Delta: Records, Trends and Locations</h1><p>Explore public oil-spill records across the nine states used by the Niger Delta Development Commission&apos;s regional definition. SpillFlare connects current source-record counts, annual trends, state patterns, reported causes, mapped locations and underlying evidence.</p></div><div className="analytics-hero-actions"><Link className="button secondary" href="/oil-spills"><ArrowLeft size={16} />Incident explorer</Link></div></div></div></section>
+    <section className="analytics-hero"><div className="container"><Breadcrumbs items={[{ label: "Oil spills", href: "/oil-spills" }, { label: "Niger Delta", href: "/oil-spills/niger-delta" }]} /><div className="analytics-hero-grid"><div><span className="eyebrow">NOSDRA regional source analysis</span><h1>Oil Spills in the Niger Delta: Records, Trends and Locations</h1><p>Explore public oil-spill records across the nine states used by the Niger Delta Development Commission&apos;s regional definition. SpillFlare connects current source-record counts, annual trends, state patterns, reported causes, mapped locations and underlying evidence.</p></div><div className="analytics-hero-actions"><Link className="button secondary" href="/oil-spills"><ArrowLeft size={16} />Incident explorer</Link></div></div></div></section>
     <SourceRail label="NOSDRA Oil Spill Monitor · Niger Delta source records" observation={sourceMetadata.sources.spillsPrimary.latestObservation} retrieved={sourceMetadata.retrievedAt} />
-    <main className="wide-container analytics-page niger-delta-page">
+    <div className="wide-container analytics-page niger-delta-page">
       <section className="analytics-intro panel" aria-label="Niger Delta statistics scope"><div><span className="eyebrow">Current source snapshot</span><h2>How to read this regional analysis</h2><p>Snapshot retrieved {snapshotDate}. The figures below describe public source incident records with explicit regional state fields and trusted incident dates; they are not independently deduplicated counts of unique physical spill events.</p></div><div className="analytics-intro-links"><Link className="text-link" href="/oil-spills">Search the national oil-spill records</Link><Link className="text-link" href="/oil-spills/analytics">Compare national yearly trends</Link><Link className="text-link" href="/oil-spills/causes">Read the full reported-cause analysis</Link><Link className="text-link" href="/data-and-methods">Review data and methods</Link></div></section>
 
       <section className="analytics-summary niger-delta-summary" aria-label="Niger Delta headline statistics"><div><span>Trusted regional records</span><strong>{formatNumber(analysis.regionTrustedRecords)}</strong><small>incident-date source rows</small></div><div><span>Share of national trusted records</span><strong>{percentage(analysis.regionTrustedRecords, analysis.nationalTrustedRecords, 2)}</strong><small>{formatNumber(analysis.nationalTrustedRecords)} nationally</small></div><div><span>Usable coordinates</span><strong>{percentage(analysis.selected.withCoordinates, analysis.selected.consideredRecords)}</strong><small>{formatNumber(analysis.selected.withCoordinates)} in the selected year</small></div><div><span>NDDC states represented</span><strong>{formatNumber(analysis.regionStatesRepresented)}</strong><small>{formatNumber(NIGER_DELTA_NDDC_STATES.length)} in the regional definition</small></div></section>
@@ -116,6 +111,6 @@ export default async function NigerDeltaPage({
       <section className="analytics-section authority-explainer" aria-labelledby="interpret-heading"><div className="card"><div className="card-icon"><Database size={21} /></div><h2 id="interpret-heading">How to interpret the regional figures</h2><p>SpillFlare is a search, mapping and analysis layer over public NOSDRA records. A trusted incident-date count tells you how many source rows currently meet the stated filters; it does not estimate contamination area, environmental severity, health effects or a unique-event total.</p><p>Cause values and operator labels are preserved as supplied. Their frequency is not a finding of fault, liability or performance.</p></div><div className="card"><div className="card-icon"><MapPinned size={21} /></div><h2>Source and context</h2><p>The public source may be revised, so current snapshot totals can differ from earlier publications or other regional definitions. This page intentionally avoids substituting historical estimates or cleanup claims for the reproducible source-record analysis.</p><p><Link className="text-link" href="/data-and-methods">Read the data and methods</Link> · <Link className="text-link" href="/data-license">Review reuse and attribution terms</Link></p></div></section>
 
       <section className="analytics-section analytics-faq" aria-labelledby="faq-heading"><div className="analytics-section-head"><div><span className="section-icon teal"><TableProperties size={19} /></span><div><span className="eyebrow">Questions researchers ask</span><h2 id="faq-heading">Niger Delta oil-spill data FAQ</h2></div></div></div><div className="faq">{faq.map((item) => <details key={item.question}><summary>{item.question}</summary><p>{item.answer}</p></details>)}</div></section>
-    </main>
+    </div>
   </>;
 }
