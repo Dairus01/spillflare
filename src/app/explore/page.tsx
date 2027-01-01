@@ -6,7 +6,7 @@ import { Metric, SourceRail } from "@/components/ui";
 import {
   flarePeriod,
   getGeo,
-  getLatestSpills,
+  getSpills,
   getMetadata,
   latestFlareMonth,
   spillCoordinates,
@@ -14,17 +14,19 @@ import {
 import { formatDate, formatNumber, formatVolume, numberOrNull, slugify, spillPath } from "@/lib/format";
 import { slimBoundaries } from "@/lib/geo-slim";
 import { pageMetadata } from "@/lib/metadata";
+import { spillsInLastTwelveMonths } from "@/lib/sitemap-date";
 import { buildSourceSummary } from "@/lib/source-summary";
 import type { MapPoint } from "@/types/domain";
 export const metadata: Metadata = pageMetadata({ title: "Nigeria Oil Spill and Gas Flare Map", description: "See recent oil spills and state gas flare estimates on one interactive map of Nigeria, then open each record for its source, date and evidence.", path: "/explore" });
 export default async function ExplorePage() {
-  const [spills, flares, states, metadata, flareMonth] = await Promise.all([
-    getLatestSpills(180),
+  const [allSpills, flares, states, metadata, flareMonth] = await Promise.all([
+    getSpills(),
     flarePeriod("state"),
     getGeo("states"),
     getMetadata(),
     latestFlareMonth("state"),
   ]);
+  const spills = spillsInLastTwelveMonths(allSpills, new Date(metadata.retrievedAt));
   const flareMonthLabel = formatDate(flareMonth, { month: "long", year: "numeric" });
   const sourceSummary = buildSourceSummary(spills, metadata);
   const spillPoints: MapPoint[] = spills.flatMap((row) => {
@@ -96,9 +98,9 @@ export default async function ExplorePage() {
         </div>
         <div className="metric-grid" style={{ marginBottom: 18 }}>
           <Metric
-            label="Recent mapped spills"
+            label="Spill records mapped, last 12 months"
             value={formatNumber(spillPoints.length)}
-            detail="Latest source records with valid coordinates"
+            detail={`${formatNumber(spills.length)} records supplied to ${formatDate(metadata.retrievedAt.slice(0, 10))}; ${formatNumber(spills.length - spillPoints.length)} lack usable coordinates`}
           />
           <Metric
             label="States with detected flaring"

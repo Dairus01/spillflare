@@ -62,6 +62,17 @@ function consistentIncidentDate(spill: SpillRow) {
   return incidentDate;
 }
 
+/** Records whose trusted incident date falls in the 12 months ending at retrieval. */
+export function spillsInLastTwelveMonths(spills: SpillRow[], retrievedAt: Date) {
+  const start = new Date(retrievedAt);
+  start.setUTCFullYear(start.getUTCFullYear() - 1);
+  return spills
+    .map((row) => ({ row, date: trustedIncidentLastModified(row, retrievedAt) }))
+    .filter((item): item is { row: SpillRow; date: Date } => Boolean(item.date && item.date > start))
+    .sort((a, b) => b.date.getTime() - a.date.getTime() || String(a.row.id).localeCompare(String(b.row.id)))
+    .map(({ row }) => row);
+}
+
 /** Return the year only when the source incident date passes the trusted-date rules. */
 export function trustedIncidentYear(spill: SpillRow, retrievedAt?: Date) {
   return trustedIncidentLastModified(spill, retrievedAt)
