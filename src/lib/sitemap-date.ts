@@ -21,20 +21,31 @@ export function parseW3cDate(value?: string | null) {
   return Number.isFinite(timestamp) ? new Date(timestamp) : undefined;
 }
 
+const incidentDateCache = new WeakMap<SpillRow, { date: Date | undefined }>();
+
+/** Snapshot rows never change, so each date is parsed and checked once. */
 export function trustedIncidentLastModified(
   spill: SpillRow,
   retrievedAt?: Date,
 ) {
+  let cached = incidentDateCache.get(spill);
+  if (!cached) {
+    cached = { date: consistentIncidentDate(spill) };
+    incidentDateCache.set(spill, cached);
+  }
+  // A source incident cannot reliably modify a snapshot before it occurred.
+  if (retrievedAt && cached.date && cached.date.getTime() > retrievedAt.getTime()) {
+    return undefined;
+  }
+  return cached.date;
+}
+
+function consistentIncidentDate(spill: SpillRow) {
   // Incident dates in the source are date-only fields. Reject permissive
   // JavaScript interpretations such as 2015-03-8 or slash-formatted dates.
   if (!dateOnlyPattern.test(spill.incidentdate ?? "")) return undefined;
   const incidentDate = parseW3cDate(spill.incidentdate);
   if (!incidentDate) return undefined;
-
-  // A source incident cannot reliably modify a snapshot before it occurred.
-  if (retrievedAt && incidentDate.getTime() > retrievedAt.getTime()) {
-    return undefined;
-  }
 
   // Preserve legitimate historical incidents, but reject extreme internal
   // contradictions. The current dataset's next-largest report gap is 10 years;
